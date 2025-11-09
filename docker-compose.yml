@@ -1,0 +1,47 @@
+version: '3.8'
+services:
+  oracle:
+    image: gvenzl/oracle-xe:18-slim
+    container_name: oracle-xe
+    environment:
+      - ORACLE_PASSWORD=MinhaSenhaForte123
+      - ORACLE_ALLOW_REMOTE=true
+    volumes:
+      - oracle-data:/opt/oracle/oradata
+    ports:
+      - "1521:1521"
+    healthcheck:
+      test: ["CMD", "bash", "-c", "echo 'SELECT 1 FROM DUAL;' | sqlplus -s sys/MinhaSenhaForte123@//localhost:1521/XEPDB1 as sysdba >/dev/null 2>&1 || exit 1"]
+      interval: 30s
+      timeout: 10s
+      retries: 5
+    restart: unless-stopped
+
+  backend:
+    build:
+      context: .
+      dockerfile: backend/Dockerfile
+    container_name: noisemap-backend
+    environment:
+      - SPRING_DATASOURCE_URL=jdbc:oracle:thin:@//oracle:1521/XEPDB1
+      - SPRING_DATASOURCE_USERNAME=sys
+      - SPRING_DATASOURCE_PASSWORD=MinhaSenhaForte123
+    ports:
+      - "8080:8080"
+    depends_on:
+      oracle:
+        condition: service_healthy
+    restart: unless-stopped
+
+  cadvisor:
+    image: gcr.io/google-containers/cadvisor:latest
+    container_name: cadvisor
+    ports:
+      - "8081:8080"
+    volumes:
+      - /var/run/docker.sock:/var/run/docker.sock:ro
+      - /sys:/sys:ro
+    restart: unless-stopped
+
+volumes:
+  oracle-data:
